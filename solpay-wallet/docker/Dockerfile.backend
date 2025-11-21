@@ -1,0 +1,41 @@
+# Backend API Dockerfile
+FROM node:18-alpine AS builder
+
+WORKDIR /app
+
+# Copy package files
+COPY package.json package-lock.json* ./
+COPY packages/backend-api/package.json ./packages/backend-api/
+COPY packages/shared-lib/package.json ./packages/shared-lib/
+
+# Install dependencies
+RUN npm install
+
+# Copy source code
+COPY packages/shared-lib ./packages/shared-lib
+COPY packages/backend-api ./packages/backend-api
+
+# Build
+WORKDIR /app/packages/shared-lib
+RUN npm run build
+
+WORKDIR /app/packages/backend-api
+RUN npm run build
+
+# Production stage
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/packages/backend-api/dist ./packages/backend-api/dist
+COPY --from=builder /app/packages/backend-api/package.json ./packages/backend-api/
+COPY --from=builder /app/packages/shared-lib/dist ./packages/shared-lib/dist
+COPY --from=builder /app/packages/shared-lib/package.json ./packages/shared-lib/
+
+WORKDIR /app/packages/backend-api
+
+EXPOSE 3001
+
+CMD ["node", "dist/main.js"]

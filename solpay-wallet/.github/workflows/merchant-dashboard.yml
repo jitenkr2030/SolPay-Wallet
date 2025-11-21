@@ -1,0 +1,118 @@
+name: Merchant Dashboard CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'apps/merchant-dashboard/**'
+      - '.github/workflows/merchant-dashboard.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'apps/merchant-dashboard/**'
+      - '.github/workflows/merchant-dashboard.yml'
+
+env:
+  NODE_VERSION: '20.x'
+
+jobs:
+  test:
+    name: Test & Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          cd apps/merchant-dashboard
+          npm ci
+
+      - name: Run linter
+        run: |
+          cd apps/merchant-dashboard
+          npm run lint
+
+      - name: Run type check
+        run: |
+          cd apps/merchant-dashboard
+          npx tsc --noEmit
+
+      - name: Build application
+        env:
+          NEXT_PUBLIC_API_URL: https://api.solpay.com
+          NEXT_PUBLIC_SOLANA_NETWORK: mainnet-beta
+        run: |
+          cd apps/merchant-dashboard
+          npm run build
+
+  deploy-vercel:
+    name: Deploy to Vercel
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Production
+        if: github.ref == 'refs/heads/main'
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_MERCHANT_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_MERCHANT_PROJECT_ID }}
+          vercel-args: '--prod'
+          working-directory: apps/merchant-dashboard
+
+      - name: Deploy to Preview
+        if: github.ref == 'refs/heads/develop'
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_MERCHANT_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_MERCHANT_PROJECT_ID }}
+          working-directory: apps/merchant-dashboard
+
+  deploy-docker:
+    name: Build & Push Docker Image
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./docker/Dockerfile.merchant
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/merchant-dashboard:latest
+            ghcr.io/${{ github.repository }}/merchant-dashboard:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

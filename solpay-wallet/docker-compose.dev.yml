@@ -1,0 +1,59 @@
+version: '3.8'
+
+# Development Docker Compose configuration
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  postgres:
+    environment:
+      POSTGRES_DB: solpay_dev
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: dev123
+    ports:
+      - "5433:5432"  # Different port to avoid conflicts
+
+  redis:
+    command: redis-server --requirepass dev123
+    ports:
+      - "6380:6379"  # Different port to avoid conflicts
+
+  backend-api:
+    build:
+      target: builder  # Use builder stage for development
+    command: npm run dev
+    volumes:
+      - ./apps/backend-api:/app/apps/backend-api
+      - /app/apps/backend-api/node_modules
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://dev:dev123@postgres:5432/solpay_dev
+      REDIS_URL: redis://:dev123@redis:6379
+      LOG_LEVEL: debug
+
+  # PgAdmin for database management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: solpay-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@solpay.local
+      PGADMIN_DEFAULT_PASSWORD: admin123
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    networks:
+      - solpay-network
+    depends_on:
+      - postgres
+
+  # Redis Commander for Redis management
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: solpay-redis-commander
+    environment:
+      REDIS_HOSTS: local:redis:6379:0:dev123
+    ports:
+      - "8081:8081"
+    networks:
+      - solpay-network
+    depends_on:
+      - redis

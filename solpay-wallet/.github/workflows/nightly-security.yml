@@ -1,0 +1,218 @@
+name: Nightly Security Scan
+
+on:
+  schedule:
+    # Run every day at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  security-scan:
+    name: Security Vulnerability Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'json'
+          output: 'trivy-results.json'
+
+      - name: Run npm audit (Backend)
+        run: |
+          cd packages/backend-api
+          npm audit --json > ../../backend-audit.json || true
+
+      - name: Run npm audit (Web Frontend)
+        run: |
+          cd apps/web-frontend
+          npm audit --json > ../../web-audit.json || true
+
+      - name: Run npm audit (Mobile)
+        run: |
+          cd apps/mobile
+          npm audit --json > ../../mobile-audit.json || true
+
+      - name: Run npm audit (Merchant Dashboard)
+        run: |
+          cd apps/merchant-dashboard
+          npm audit --json > ../../merchant-audit.json || true
+
+      - name: Upload scan results
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-scan-results
+          path: |
+            trivy-results.json
+            *-audit.json
+          retention-days: 30
+
+      - name: Check for critical vulnerabilities
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const files = ['backend-audit.json', 'web-audit.json', 'mobile-audit.json', 'merchant-audit.json'];
+            
+            let criticalCount = 0;
+            let highCount = 0;
+            
+            for (const file of files) {
+              try {
+                const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+                criticalCount += data.metadata?.vulnerabilities?.critical || 0;
+                highCount += data.metadata?.vulnerabilities?.high || 0;
+              } catch (e) {
+                console.log(`Could not read ${file}`);
+              }
+            }
+            
+            if (criticalCount > 0) {
+              core.setFailed(`Found ${criticalCount} critical vulnerabilities`);
+            } else if (highCount > 0) {
+              core.warning(`Found ${highCount} high severity vulnerabilities`);
+            }
+
+  license-compliance:
+    name: License Compliance Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+
+      - name: Check licenses
+        run: |
+          npx license-checker --json --production > licenses.json
+
+      - name: Validate licenses
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const licenses = JSON.parse(fs.readFileSync('licenses.json', 'utf8'));
+            
+            const forbiddenLicenses = ['GPL', 'AGPL', 'LGPL'];
+            const violations = [];
+            
+            for (const [pkg, info] of Object.entries(licenses)) {
+              const license = info.licenses || '';
+              if (forbiddenLicenses.some(forbidden => license.includes(forbidden))) {
+                violations.push(`${pkg}: ${license}`);
+              }
+            }
+            
+            if (violations.length > 0) {
+              core.setFailed(`License violations found:\n${violations.join('\n')}`);
+            }
+
+  dependency-updates:
+    name: Check for Outdated Dependencies
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+
+      - name: Check outdated packages
+        run: |
+          echo "## Backend API" > outdated-report.md
+          cd packages/backend-api && npm outdated --json > ../../backend-outdated.json || true
+          cd ../..
+          
+          echo "## Web Frontend" >> outdated-report.md
+          cd apps/web-frontend && npm outdated --json > ../../web-outdated.json || true
+          cd ../..
+          
+          echo "## Mobile App" >> outdated-report.md
+          cd apps/mobile && npm outdated --json > ../../mobile-outdated.json || true
+          cd ../..
+          
+          echo "## Merchant Dashboard" >> outdated-report.md
+          cd apps/merchant-dashboard && npm outdated --json > ../../merchant-outdated.json || true
+
+      - name: Create issue for outdated dependencies
+        uses: actions/github-script@v7
+        if: always()
+        with:
+          script: |
+            const fs = require('fs');
+            const files = ['backend-outdated.json', 'web-outdated.json', 'mobile-outdated.json', 'merchant-outdated.json'];
+            const names = ['Backend API', 'Web Frontend', 'Mobile App', 'Merchant Dashboard'];
+            
+            let hasOutdated = false;
+            let body = '## Outdated Dependencies Report\n\n';
+            body += `Generated on: ${new Date().toISOString()}\n\n`;
+            
+            for (let i = 0; i < files.length; i++) {
+              try {
+                const data = JSON.parse(fs.readFileSync(files[i], 'utf8'));
+                const outdated = Object.keys(data);
+                
+                if (outdated.length > 0) {
+                  hasOutdated = true;
+                  body += `### ${names[i]}\n\n`;
+                  body += `Found ${outdated.length} outdated packages:\n\n`;
+                  
+                  for (const pkg of outdated.slice(0, 10)) {
+                    const info = data[pkg];
+                    body += `- \`${pkg}\`: ${info.current} → ${info.latest}\n`;
+                  }
+                  
+                  if (outdated.length > 10) {
+                    body += `\n...and ${outdated.length - 10} more\n`;
+                  }
+                  body += '\n';
+                }
+              } catch (e) {
+                console.log(`Could not read ${files[i]}`);
+              }
+            }
+            
+            if (hasOutdated) {
+              // Check if issue already exists
+              const issues = await github.rest.issues.listForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: 'open',
+                labels: 'dependencies'
+              });
+              
+              const existingIssue = issues.data.find(issue => 
+                issue.title.includes('Outdated Dependencies Report')
+              );
+              
+              if (existingIssue) {
+                // Update existing issue
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: existingIssue.number,
+                  body: body
+                });
+              } else {
+                // Create new issue
+                await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: '🔄 Outdated Dependencies Report',
+                  body: body,
+                  labels: ['dependencies', 'maintenance']
+                });
+              }
+            }

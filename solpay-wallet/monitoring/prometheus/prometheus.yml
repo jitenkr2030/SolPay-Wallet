@@ -1,0 +1,66 @@
+# Prometheus Configuration for SolPay Backend API
+
+global:
+  scrape_interval: 15s # Scrape targets every 15 seconds
+  scrape_timeout: 10s # Timeout for scrape requests
+  evaluation_interval: 15s # Evaluate rules every 15 seconds
+
+  # Attach these labels to any time series or alerts
+  external_labels:
+    cluster: 'solpay-production'
+    environment: 'production'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - 'alertmanager:9093'
+
+# Load rules once and periodically evaluate them
+rule_files:
+  - '/etc/prometheus/alerts/*.yml'
+
+# Scrape configurations
+scrape_configs:
+  # SolPay Backend API
+  - job_name: 'solpay-backend'
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+    static_configs:
+      - targets:
+          - 'backend-api:3000'
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'solpay-backend-api'
+
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets:
+          - 'localhost:9090'
+
+  # Node Exporter (system metrics)
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets:
+          - 'node-exporter:9100'
+
+  # PostgreSQL Exporter
+  - job_name: 'postgres'
+    static_configs:
+      - targets:
+          - 'postgres-exporter:9187'
+
+  # Redis Exporter
+  - job_name: 'redis'
+    static_configs:
+      - targets:
+          - 'redis-exporter:9121'
+
+  # Solana RPC Node (if running own node)
+  # - job_name: 'solana-node'
+  #   static_configs:
+  #     - targets:
+  #         - 'solana-node:8899'

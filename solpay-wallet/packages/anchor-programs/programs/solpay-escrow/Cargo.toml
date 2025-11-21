@@ -1,0 +1,20 @@
+[package]
+name = "solpay-escrow"
+version = "0.1.0"
+description = "Solana Pay escrow program for merchant payments"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "solpay_escrow"
+
+[features]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+cpi = ["no-entrypoint"]
+default = []
+
+[dependencies]
+anchor-lang = "0.29.0"
+anchor-spl = "0.29.0"

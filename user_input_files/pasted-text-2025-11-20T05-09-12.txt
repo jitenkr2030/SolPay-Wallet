@@ -1,0 +1,332 @@
+Project summary
+
+Product: Mobile + web Wallet (custodial or non-custodial) + Solana Pay merchant/consumer flows
+Core goals: hold/manage SPL tokens & NFTs; fast swaps; Solana Pay QR & merchant checkout; fiat on/off ramps; analytics & KYC for merchants.
+Primary users: retail crypto users, web3 merchants, dev integrations.
+
+1 — MVP feature set (must-have)
+
+User (consumer) features
+
+Create / import non-custodial wallet (seed phrase / Ledger)
+
+View SOL + SPL token balances (ATA resolution)
+
+Send / receive tokens (ATA auto-create)
+
+Built-in swap via Jupiter aggregator
+
+Transaction history & receipts
+
+Solana Pay: pay via QR / deep link (wallet → merchant)
+
+Simple fiat on-ramp (Stripe / third-party partner) — optional for v1
+
+Basic security: passphrase, biometrics (mobile)
+
+Merchant features
+
+Generate Solana Pay QR / invoice (amount, memo, SPL token choice)
+
+Payment webhook for instant settlement (merchant server)
+
+Dashboard: transactions, settlements, refunds
+
+Merchant KYC onboarding (Tiered: basic → premium)
+
+Admin / Platform
+
+User support panel
+
+Rate & fee config
+
+Token listing / blacklisting
+
+Analytics & fraud monitoring
+
+Nice-to-have (post-MVP)
+
+Custodial vault + instant off-ramps
+
+Recurring payments / subscriptions via Solana Pay
+
+Merchant settlements in INR/fiat via PSP integration
+
+Loyalty & merchant token incentives (airdrops)
+
+2 — High-level architecture (components)
+
+Frontend (React Web + React Native mobile)
+
+Uses @solana/wallet-adapter family for wallet connections (Phantom, Solflare, WalletConnect, Ledger)
+
+Solana Pay deep link & QR generator + scanner
+
+API Backend (Node.js / TypeScript + Express / NestJS)
+
+Auth (JWT / session for merchant + admin)
+
+Payment endpoints, webhooks, merchant flows
+
+Swap orchestration via Jupiter API
+
+On-chain programs (optional)
+
+Mostly rely on SPL Token program + Associated Token Account + Serum/Jupiter; optionally an Anchor program for custom merchant escrow/locker features
+
+Payments & Fiat (PSP integration)
+
+Partner with on-ramp providers (MoonPay, Ramp, Transak) or integrate UPI / local PSP for merchant payouts
+
+Database
+
+PostgreSQL (primary); Redis (caching & rate limit); ClickHouse (analytics, optional)
+
+Monitoring / Ops
+
+Prometheus + Grafana; Sentry; ELK/Cloud logging
+
+Security
+
+Hardware wallet support, HSM for any custodial private keys, secrets in Vault
+
+Diagram (mental):
+Frontend ⇄ Backend ⇄ Solana RPC / Jupiter / On-ramp partners
+Backend ⇄ DB, Redis, Monitoring, Webhooks to merchants
+
+3 — Data model (Postgres) — essential tables
+
+users (id, wallet_type, pubkey, email, phone, kyc_status, created_at)
+
+wallets (id, user_id, seed_hash? (only if custodial; otherwise store nothing), metadata)
+
+token_accounts (id, user_id, mint, ata_address, balance_cache, last_updated)
+
+transactions (id, user_id, tx_signature, type [send/receive/swap/pay], amount, mint, status, created_at)
+
+merchants (id, name, pubkey, webhook_url, fee_rate, kyc_level, created_at)
+
+invoices (id, merchant_id, invoice_id, amount, mint, status, created_at, paid_at, tx_signature)
+
+swaps (id, user_id, route_json, input_amount, output_amount, tx_signature, status)
+
+audit_logs (for compliance)
+
+fee_configs, token_whitelist, blacklists
+
+4 — Backend: Solana interactions (practical notes)
+
+Use @solana/web3.js and @solana/spl-token in backend/worker for read/write ops.
+
+For wallet actions in non-custodial flows, sign on the client (never send private keys to backend). Backend only constructs and optionally simulate transactions for fees.
+
+Associated Token Account (ATA): when sending tokens, first check/create ATA (use getOrCreateAssociatedTokenAccount helper).
+
+For token swaps use Jupiter SDK to fetch routes and execute transactions.
+
+For Solana Pay: construct a Solana Pay URL (solana: deep link) or encode the transfer instruction into a QR that the wallet can read. Use the Solana Pay spec (memo, label, reference field to link invoice). Include a unique reference public key (or generated random public key) in the transfer instruction so the merchant backend can watch for a transaction containing that reference in its Transaction instructions to mark the invoice paid.
+
+For reliability, listen to confirmed blocks on a Solana RPC/WS (or third-party webhook like Helius) to detect payments referencing invoices.
+
+Example: Creating a Solana Pay transfer (conceptual)
+
+Merchant generates an invoice with reference = new Keypair().publicKey → returns deep link: solana:TRANSFER_TO?amount=1.234&reference=REFKEY&label=StoreX&message=Order123
+
+Wallet scans QR → shows payment screen → user approves → transaction includes the reference instruction data
+
+Merchant backend watches for transactions with reference → on detection, mark invoice paid, call webhook.
+
+5 — Anchor / Rust program (when to use)
+
+You typically don’t need a custom on-chain program for standard wallet + Solana Pay. But build a small Anchor program if you want:
+
+Multi-merchant escrow (hold funds until delivery)
+
+Subscription or scheduled payouts (time-lock)
+
+Custom merchant loyalty tokens (mint logic)
+
+If you build an Anchor program:
+
+Keep it simple and audited.
+
+Use PDAs for escrow accounts.
+
+Test on devnet/testnet and run audits before mainnet.
+
+6 — Frontend: stack & UX guidelines
+
+Stack
+
+Web: React + TypeScript + Vite/Next.js
+
+Mobile: React Native (Expo) or React Native + WalletConnect support
+
+Wallet integration: @solana/wallet-adapter-react, @solana/wallet-adapter-wallets
+
+Styling: Tailwind CSS (or Tailwind + shadcn/ui for neat components)
+
+QR & scanner: react-qr-code, react-qr-reader (web); expo-barcode-scanner for mobile
+
+UX patterns
+
+One-tap payment approval for Solana Pay (show token, fiat value, fees).
+
+Show SOL balance for rent exemption warnings when users attempt to create ATA.
+
+For merchants: invoice page shows real-time confirmations (listening via backend).
+
+Provide “request refund” flow (requires tx history + merchant policy).
+
+Security UX
+
+Ask users to confirm memo & destination for high-value transfers.
+
+Show warnings when sending to unknown smart contracts.
+
+7 — Repo structure (mono-repo suggestion)
+
+One repo with packages (can split later). Example layout:
+
+solpay-wallet/
+├─ apps/
+│  ├─ web-frontend/         # Next.js / React
+│  ├─ mobile/               # React Native
+│  └─ merchant-dashboard/   # React Admin
+├─ packages/
+│  ├─ backend-api/          # NestJS / Express
+│  ├─ anchor-programs/      # (optional) Anchor Rust programs
+│  ├─ shared-lib/           # TS types, solana helpers
+│  └─ infra/                # Terraform / k8s manifests
+├─ scripts/
+├─ docker/
+└─ README.md
+
+
+Key repos/files:
+
+packages/backend-api/src/controllers/payments.ts (invoice / webhook logic)
+
+packages/shared-lib/src/solana-pay.ts (helpers to create deep links, parse txs)
+
+apps/web-frontend/src/components/PayQr.tsx (QR generator)
+
+apps/mobile/src/screens/ScanPay.tsx (scanner + approval)
+
+8 — Endpoints & flows (API examples)
+
+Essential endpoints:
+
+POST /merchant/invoice → create invoice (returns QR / deep link)
+
+POST /merchant/webhook → merchant webhook for payment confirmation
+
+GET /user/balances → return cached balances + token list
+
+POST /swap/quote → fetch Jupiter quote
+
+POST /swap/execute → return transaction serialized to be signed by user
+
+GET /tx/:signature → fetch tx status
+
+Event flow:
+
+Merchant creates invoice with unique reference (server generates new Keypair)
+
+Wallet scans QR / deep link → user signs tx → transaction contains reference instruction
+
+Backend watches network for tx with reference → on confirm, mark invoice paid → notify merchant webhook
+
+9 — Deployment & infra (practical)
+
+Containerize each service (Docker).
+
+Use Kubernetes (managed) or Docker Compose for small scale.
+
+RPC: don’t rely on public RPC endpoints only — use a mix: QuickNode / Helius / your own rpc nodes (for production use). Consider fallback & rate-limit.
+
+Secrets: HashiCorp Vault or cloud KMS.
+
+Use CI: GitHub Actions to lint, run tests, deploy.
+
+Monitoring: Prometheus + Grafana, Sentry for errors.
+
+Backups: PostgreSQL WAL backups + snapshot strategy.
+
+Hosting options (cost conscious)
+
+Small MVP: one DigitalOcean droplet for backend (but note: Solana nodes prefer bare metal; our app doesn’t need to be banned). Use managed Postgres.
+
+Production: AWS/GCP with private subnets (app servers), dedicated RPC provider for Solana.
+
+10 — Security checklist (must do)
+
+Never store non-custodial private keys on the server.
+
+For custodial keys use HSM and multi-sig (Gnosis Safe style) for withdrawals.
+
+Implement rate limits & IP block lists for merchant endpoints.
+
+Watch for front-running on swaps (simulate tx first).
+
+Use transaction simulation (simulateTransaction) to estimate fees & errors.
+
+KYC & AML for merchant payouts (India: follow RBI/TPG rules; consult legal).
+
+Regular audits for any on-chain program.
+
+11 — Monetization options
+
+Transaction fees: small percent on swaps or merchant payments.
+
+Merchant subscription: premium dashboard & settlement features.
+
+Payment routing fee: earn spread on swap routing during checkout.
+
+Fiat settlement fee: when converting SOL → INR, take small fee.
+
+Token listing / promotional placements: featured token listings.
+
+Data & analytics: paid APIs for volume/analytics (enterprise).
+
+Also: qualify for Solana Foundation grants (developer, merchant adoption) and partner incentives from Jupiter/Jito integrations.
+
+12 — Testing & QA
+
+Use Solana devnet/testnet heavily.
+
+E2E tests: simulate Solana Pay flows using local wallets + test signer.
+
+Load tests for merchant webhook and invoice creation.
+
+Security audits for any Anchor program.
+
+13 — Roadmap (phases, not dates)
+
+Phase A — MVP
+
+Wallet core (create/import/send/receive)
+
+Solana Pay basic QR/invoice + merchant webhook
+
+Swap via Jupiter (quote + execute)
+
+Basic merchant dashboard
+
+Phase B — Growth
+
+Fiat on/off ramps + payouts
+
+KYC + merchant onboarding
+
+Analytics + multi-merchant features
+
+Mobile apps
+
+Phase C — Scale
+
+Custodial vault + instant payout rails
+
+Loyalty & token incentives
+
+Audit + regulatory compliance for payout

@@ -1,0 +1,348 @@
+{
+  "dashboard": {
+    "title": "SolPay WebSocket Monitoring",
+    "tags": ["solpay", "websocket", "realtime"],
+    "timezone": "browser",
+    "schemaVersion": 38,
+    "version": 1,
+    "refresh": "5s",
+    "time": {
+      "from": "now-30m",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "id": 1,
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+        "type": "graph",
+        "title": "Active WebSocket Connections",
+        "targets": [
+          {
+            "expr": "sum(solpay_ws_active_connections) by (client_type)",
+            "legendFormat": "{{client_type}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "short",
+            "label": "Connections"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+        "type": "graph",
+        "title": "Connection/Disconnection Rate",
+        "targets": [
+          {
+            "expr": "sum(rate(solpay_ws_connections_total[1m]))",
+            "legendFormat": "Connections/min",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(solpay_ws_disconnections_total[1m]))",
+            "legendFormat": "Disconnections/min",
+            "refId": "B"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "cpm",
+            "label": "Connections/min"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "type": "graph",
+        "title": "Message Throughput",
+        "targets": [
+          {
+            "expr": "sum(rate(solpay_ws_messages_sent_total[1m]))",
+            "legendFormat": "Sent",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(solpay_ws_messages_received_total[1m]))",
+            "legendFormat": "Received",
+            "refId": "B"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "mps",
+            "label": "Messages/sec"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "type": "graph",
+        "title": "Message Processing Duration (p95)",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(solpay_ws_message_duration_seconds_bucket[5m])) by (le, event_type))",
+            "legendFormat": "{{event_type}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "ms",
+            "label": "Duration"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "gridPos": { "h": 6, "w": 8, "x": 0, "y": 16 },
+        "type": "stat",
+        "title": "Total Active Connections",
+        "targets": [
+          {
+            "expr": "sum(solpay_ws_active_connections)",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "orientation": "auto",
+          "reduceOptions": {
+            "calcs": ["lastNotNull"]
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                },
+                {
+                  "color": "yellow",
+                  "value": 100
+                },
+                {
+                  "color": "orange",
+                  "value": 500
+                },
+                {
+                  "color": "red",
+                  "value": 1000
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 6,
+        "gridPos": { "h": 6, "w": 8, "x": 8, "y": 16 },
+        "type": "stat",
+        "title": "Active Subscriptions",
+        "targets": [
+          {
+            "expr": "sum(solpay_ws_subscriptions)",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "orientation": "auto",
+          "reduceOptions": {
+            "calcs": ["lastNotNull"]
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                },
+                {
+                  "color": "yellow",
+                  "value": 200
+                },
+                {
+                  "color": "red",
+                  "value": 1000
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 7,
+        "gridPos": { "h": 6, "w": 8, "x": 16, "y": 16 },
+        "type": "stat",
+        "title": "Auth Failures (5m)",
+        "targets": [
+          {
+            "expr": "sum(increase(solpay_ws_auth_failures_total[5m]))",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "orientation": "auto",
+          "reduceOptions": {
+            "calcs": ["lastNotNull"]
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                },
+                {
+                  "color": "yellow",
+                  "value": 10
+                },
+                {
+                  "color": "red",
+                  "value": 50
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 8,
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 22 },
+        "type": "graph",
+        "title": "Messages by Event Type",
+        "targets": [
+          {
+            "expr": "sum(rate(solpay_ws_messages_sent_total[5m])) by (event_type)",
+            "legendFormat": "{{event_type}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "mps",
+            "label": "Messages/sec"
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 22 },
+        "type": "graph",
+        "title": "Disconnection Reasons",
+        "targets": [
+          {
+            "expr": "sum(rate(solpay_ws_disconnections_total[5m])) by (reason)",
+            "legendFormat": "{{reason}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "cpm",
+            "label": "Disconnections/min"
+          }
+        ]
+      },
+      {
+        "id": 10,
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 30 },
+        "type": "table",
+        "title": "Room Subscription Distribution",
+        "targets": [
+          {
+            "expr": "topk(20, solpay_ws_room_subscriptions)",
+            "format": "table",
+            "instant": true,
+            "refId": "A"
+          }
+        ],
+        "transformations": [
+          {
+            "id": "organize",
+            "options": {
+              "excludeByName": {
+                "Time": true,
+                "__name__": true
+              },
+              "indexByName": {
+                "room_name": 0,
+                "Value": 1
+              },
+              "renameByName": {
+                "Value": "Subscribers",
+                "room_name": "Room"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 11,
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 38 },
+        "type": "graph",
+        "title": "Solana Signatures Monitored",
+        "targets": [
+          {
+            "expr": "solpay_solana_signatures_monitored",
+            "legendFormat": "Signatures",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "short",
+            "label": "Count"
+          }
+        ]
+      },
+      {
+        "id": 12,
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 38 },
+        "type": "graph",
+        "title": "Solana Accounts Monitored",
+        "targets": [
+          {
+            "expr": "solpay_solana_accounts_monitored",
+            "legendFormat": "Accounts",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "short",
+            "label": "Count"
+          }
+        ]
+      }
+    ]
+  },
+  "overwrite": true
+}

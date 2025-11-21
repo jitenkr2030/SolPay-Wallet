@@ -1,0 +1,32 @@
+# Merchant Dashboard Dockerfile
+FROM node:18-alpine AS builder
+
+WORKDIR /app
+
+# Copy package files
+COPY package.json package-lock.json* ./
+COPY apps/merchant-dashboard/package.json ./apps/merchant-dashboard/
+
+# Install dependencies
+RUN npm install
+
+# Copy source code
+COPY apps/merchant-dashboard ./apps/merchant-dashboard
+
+# Build
+WORKDIR /app/apps/merchant-dashboard
+RUN npm run build
+
+# Production stage
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY --from=builder /app/apps/merchant-dashboard/.next ./.next
+COPY --from=builder /app/apps/merchant-dashboard/public ./public
+COPY --from=builder /app/apps/merchant-dashboard/package.json ./
+COPY --from=builder /app/apps/merchant-dashboard/node_modules ./node_modules
+
+EXPOSE 3002
+
+CMD ["npm", "start"]

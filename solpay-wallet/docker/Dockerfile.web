@@ -1,0 +1,32 @@
+# Web Frontend Dockerfile
+FROM node:18-alpine AS builder
+
+WORKDIR /app
+
+# Copy package files
+COPY package.json package-lock.json* ./
+COPY apps/web-frontend/package.json ./apps/web-frontend/
+
+# Install dependencies
+RUN npm install
+
+# Copy source code
+COPY apps/web-frontend ./apps/web-frontend
+
+# Build
+WORKDIR /app/apps/web-frontend
+RUN npm run build
+
+# Production stage
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY --from=builder /app/apps/web-frontend/.next ./.next
+COPY --from=builder /app/apps/web-frontend/public ./public
+COPY --from=builder /app/apps/web-frontend/package.json ./
+COPY --from=builder /app/apps/web-frontend/node_modules ./node_modules
+
+EXPOSE 3000
+
+CMD ["npm", "start"]

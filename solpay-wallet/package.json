@@ -1,0 +1,36 @@
+{
+  "name": "solpay-wallet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Solana-based wallet with Solana Pay merchant/consumer flows",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=web-frontend",
+    "dev:mobile": "npm run start --workspace=mobile",
+    "dev:merchant": "npm run dev --workspace=merchant-dashboard",
+    "dev:api": "npm run dev --workspace=backend-api",
+    "build:all": "npm run build --workspaces --if-present",
+    "build:web": "npm run build --workspace=web-frontend",
+    "build:api": "npm run build --workspace=backend-api",
+    "build:shared": "npm run build --workspace=shared-lib",
+    "test:all": "npm run test --workspaces --if-present",
+    "lint:all": "npm run lint --workspaces --if-present",
+    "clean": "rimraf node_modules apps/*/node_modules packages/*/node_modules",
+    "docker:build": "docker-compose -f docker/docker-compose.yml build",
+    "docker:up": "docker-compose -f docker/docker-compose.yml up -d",
+    "docker:down": "docker-compose -f docker/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "rimraf": "^5.0.5",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "author": "MiniMax Agent",
+  "license": "MIT"
+}

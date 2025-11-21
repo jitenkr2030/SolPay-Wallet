@@ -1,0 +1,335 @@
+{
+  "dashboard": {
+    "title": "SolPay Fiat Transactions",
+    "tags": ["solpay", "fiat", "transactions"],
+    "timezone": "browser",
+    "schemaVersion": 38,
+    "version": 1,
+    "refresh": "30s",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "id": 1,
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+        "type": "graph",
+        "title": "Fiat Transaction Rate by Provider",
+        "targets": [
+          {
+            "expr": "sum(rate(solpay_fiat_transactions_total[5m])) by (provider)",
+            "legendFormat": "{{provider}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "ops",
+            "label": "Transactions/sec"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+        "type": "graph",
+        "title": "Fiat Transaction Success Rate by Provider",
+        "targets": [
+          {
+            "expr": "sum(rate(solpay_fiat_transactions_success_total[5m])) by (provider) / sum(rate(solpay_fiat_transactions_total[5m])) by (provider)",
+            "legendFormat": "{{provider}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "percentunit",
+            "label": "Success Rate",
+            "max": 1,
+            "min": 0
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "type": "graph",
+        "title": "Provider API Latency (p95)",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(solpay_fiat_provider_latency_seconds_bucket[5m])) by (le, provider, operation))",
+            "legendFormat": "{{provider}} - {{operation}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "s",
+            "label": "Latency"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "type": "graph",
+        "title": "Transaction Volume by Currency",
+        "targets": [
+          {
+            "expr": "sum(increase(solpay_fiat_transaction_amount[1h])) by (currency)",
+            "legendFormat": "{{currency}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "currencyUSD",
+            "label": "Volume (USD equivalent)"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "gridPos": { "h": 6, "w": 8, "x": 0, "y": 16 },
+        "type": "stat",
+        "title": "Stripe Availability",
+        "targets": [
+          {
+            "expr": "solpay_fiat_provider_availability{provider=\"stripe\"}",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "orientation": "auto",
+          "reduceOptions": {
+            "calcs": ["lastNotNull"]
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {
+                "options": {
+                  "0": {
+                    "color": "red",
+                    "text": "DOWN"
+                  },
+                  "1": {
+                    "color": "green",
+                    "text": "UP"
+                  }
+                },
+                "type": "value"
+              }
+            ],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "red",
+                  "value": null
+                },
+                {
+                  "color": "green",
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 6,
+        "gridPos": { "h": 6, "w": 8, "x": 8, "y": 16 },
+        "type": "stat",
+        "title": "Ramp Network Availability",
+        "targets": [
+          {
+            "expr": "solpay_fiat_provider_availability{provider=\"ramp\"}",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "orientation": "auto",
+          "reduceOptions": {
+            "calcs": ["lastNotNull"]
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {
+                "options": {
+                  "0": {
+                    "color": "red",
+                    "text": "DOWN"
+                  },
+                  "1": {
+                    "color": "green",
+                    "text": "UP"
+                  }
+                },
+                "type": "value"
+              }
+            ],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "red",
+                  "value": null
+                },
+                {
+                  "color": "green",
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 7,
+        "gridPos": { "h": 6, "w": 8, "x": 16, "y": 16 },
+        "type": "stat",
+        "title": "MoonPay Availability",
+        "targets": [
+          {
+            "expr": "solpay_fiat_provider_availability{provider=\"moonpay\"}",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "orientation": "auto",
+          "reduceOptions": {
+            "calcs": ["lastNotNull"]
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {
+                "options": {
+                  "0": {
+                    "color": "red",
+                    "text": "DOWN"
+                  },
+                  "1": {
+                    "color": "green",
+                    "text": "UP"
+                  }
+                },
+                "type": "value"
+              }
+            ],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "red",
+                  "value": null
+                },
+                {
+                  "color": "green",
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 8,
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 22 },
+        "type": "graph",
+        "title": "On-Ramp vs Off-Ramp Volume",
+        "targets": [
+          {
+            "expr": "sum(rate(solpay_fiat_transactions_total{type=\"onramp\"}[1h]))",
+            "legendFormat": "On-Ramp",
+            "refId": "A"
+          },
+          {
+            "expr": "sum(rate(solpay_fiat_transactions_total{type=\"offramp\"}[1h]))",
+            "legendFormat": "Off-Ramp",
+            "refId": "B"
+          }
+        ],
+        "yaxes": [
+          {
+            "format": "ops",
+            "label": "Transactions/hour"
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 22 },
+        "type": "piechart",
+        "title": "Transaction Status Distribution",
+        "targets": [
+          {
+            "expr": "sum(solpay_fiat_transactions_total) by (status)",
+            "format": "time_series",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "legend": {
+            "displayMode": "table",
+            "placement": "right",
+            "values": ["value", "percent"]
+          },
+          "pieType": "donut"
+        }
+      },
+      {
+        "id": 10,
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 30 },
+        "type": "table",
+        "title": "Recent Fiat Transaction Failures",
+        "targets": [
+          {
+            "expr": "topk(20, solpay_fiat_transactions_failure_total)",
+            "format": "table",
+            "instant": true,
+            "refId": "A"
+          }
+        ],
+        "transformations": [
+          {
+            "id": "organize",
+            "options": {
+              "excludeByName": {
+                "Time": true,
+                "__name__": true
+              },
+              "indexByName": {
+                "provider": 0,
+                "type": 1,
+                "currency": 2,
+                "error_reason": 3,
+                "Value": 4
+              },
+              "renameByName": {
+                "Value": "Failure Count",
+                "provider": "Provider",
+                "type": "Type",
+                "currency": "Currency",
+                "error_reason": "Error Reason"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "overwrite": true
+}
